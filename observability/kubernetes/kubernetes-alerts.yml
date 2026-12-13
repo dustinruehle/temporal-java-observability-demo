@@ -1,0 +1,52 @@
+# Example only: not loaded by the local demo.
+# Worker process rules for Workers on Kubernetes. They need kube-state-metrics and the
+# kubelet's cAdvisor metrics in your Prometheus. Replace the namespace and Deployment name
+# patterns with yours. Thresholds are starting points.
+groups:
+  - name: temporal-worker-kubernetes
+    rules:
+      # Fewer Worker pods than you asked for. Longer than a rollout, so deploys don't page.
+      - alert: WorkerReplicasBelowDesired
+        expr: |
+          kube_deployment_status_replicas_available{namespace="workers", deployment=~".*-worker"}
+            < kube_deployment_spec_replicas{namespace="workers", deployment=~".*-worker"}
+        for: 10m
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $labels.deployment }} has fewer available Worker pods than desired"
+
+      # A Worker container restarted: crash or failed probe. OOM kills go to WorkerOOMKilled.
+      - alert: WorkerContainerRestarting
+        expr: |
+          increase(kube_pod_container_status_restarts_total{namespace="workers", pod=~".*-worker-.*"}[15m]) > 0
+          unless on (namespace, pod, container)
+          kube_pod_container_status_last_terminated_reason{reason="OOMKilled"} == 1
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $labels.pod }} restarted in the last 15 minutes"
+
+      # The last restart was an OOM kill.
+      - alert: WorkerOOMKilled
+        expr: |
+          kube_pod_container_status_last_terminated_reason{namespace="workers", pod=~".*-worker-.*", reason="OOMKilled"} == 1
+          and on (namespace, pod, container)
+          increase(kube_pod_container_status_restarts_total[15m]) > 0
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $labels.pod }} was OOMKilled"
+
+      # Container memory near its limit: heap plus metaspace, thread stacks and direct buffers.
+      # This is what the kernel kills on, not the JVM heap.
+      - alert: WorkerMemoryNearLimit
+        expr: |
+          max by (namespace, pod, container) (container_memory_working_set_bytes{namespace="workers", pod=~".*-worker-.*", container!=""})
+            / max by (namespace, pod, container) (kube_pod_container_resource_limits{namespace="workers", pod=~".*-worker-.*", resource="memory"})
+            > 0.9
+        for: 10m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $labels.pod }} uses more than 90% of its memory limit"

@@ -1,0 +1,63 @@
+# Example only: not loaded by the local demo.
+# Alert rules on Temporal Cloud OpenMetrics data. These complement the SDK rules in
+# ../prometheus/rules/worker-alerts.yml: Cloud metrics see the Task Queue from the
+# service side; SDK metrics see inside your Workers.
+#
+# Each Cloud metric has its own release stage. Check release_stage for each metric at
+# https://metrics.temporal.io/v1/descriptors before you depend on it.
+# Rate metrics are per-second averages over 1-minute windows. Each sample is timestamped
+# about 3 minutes in the past (the endpoint's fixed offset), so the newest sample in
+# Prometheus is always at least 3 minutes old: range windows here are 5 to 7 minutes long.
+# A metric is absent from a scrape when nothing happened in that window, and absent
+# samples are skipped, so the "sustained" rules also require at least 4 samples.
+# Thresholds are starting points. Tune them from your own baseline.
+groups:
+  - name: temporal-cloud
+    rules:
+      # Workflow failures by Workflow Type, without touching Worker code.
+      - alert: CloudWorkflowTypeFailing
+        expr: |
+          sum by (temporal_namespace, temporal_task_queue, temporal_workflow_type) (
+            max_over_time(temporal_cloud_v1_workflow_failed_count[5m])
+          ) > 0
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $labels.temporal_workflow_type }} Workflows failed in {{ $labels.temporal_namespace }}"
+
+      # Work waits in the queue: Workers are missing, stuck or too few.
+      - alert: CloudTaskQueueBacklogOld
+        expr: |
+          max by (temporal_namespace, temporal_task_queue, task_type) (
+            (min_over_time(temporal_cloud_v1_approximate_backlog_age[7m]) > 60)
+            and
+            (count_over_time(temporal_cloud_v1_approximate_backlog_age[7m]) >= 4)
+          )
+        labels:
+          severity: page
+        annotations:
+          summary: "Oldest {{ $labels.task_type }} task on {{ $labels.temporal_task_queue }} has waited more than 60 s for about 4 minutes"
+
+      # Tasks arrive on a Task Queue that no Worker polls.
+      - alert: CloudTasksWithNoPollers
+        expr: |
+          sum by (temporal_namespace, temporal_task_queue, task_type) (
+            (min_over_time(temporal_cloud_v1_no_poller_tasks_count[7m]) > 0)
+            and
+            (count_over_time(temporal_cloud_v1_no_poller_tasks_count[7m]) >= 4)
+          )
+        labels:
+          severity: page
+        annotations:
+          summary: "Tasks added to {{ $labels.temporal_task_queue }} with no active pollers"
+
+      # Workers never see Workflow Execution timeouts: the server closes those runs.
+      - alert: CloudWorkflowTypeTimingOut
+        expr: |
+          sum by (temporal_namespace, temporal_task_queue, temporal_workflow_type) (
+            max_over_time(temporal_cloud_v1_workflow_timeout_count[5m])
+          ) > 0
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $labels.temporal_workflow_type }} Workflows timed out in {{ $labels.temporal_namespace }}"

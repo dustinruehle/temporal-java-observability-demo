@@ -1,0 +1,125 @@
+# Starter alert rules on SDK metrics from your Workers.
+# Thresholds and "for" durations are starting points. Tune them from your own healthy
+# baseline and your deploy duration: https://docs.temporal.io/best-practices/worker-alerting
+#
+# runs_link points at the local dev server UI (http://localhost:8283). For your own
+# environment, replace the base URL and Namespace with the Web UI you use. In Temporal
+# Cloud, open the Namespace in the Cloud UI once and copy the base of the Workflows URL.
+groups:
+  - name: temporal-workflow-failures
+    rules:
+      # A Workflow Type failed. The SDK creates a counter on its first increment, and
+      # increase() needs two samples, so the second half catches a series (per Worker
+      # instance) that is new in the last 5 minutes. It only counts a series as new when
+      # Prometheus scraped that instance successfully 5 minutes ago, or the Worker started in
+      # the last 10 minutes, so a Prometheus restart or a failed scrape doesn't fire it for
+      # old failures. Replace job="temporal-worker" with your Workers' job label.
+      - alert: WorkflowTypeFailing
+        expr: |
+          (
+            sum by (namespace, task_queue, workflow_type) (increase(temporal_workflow_failed_total[5m])) > 0
+          )
+          or
+          (
+            sum by (namespace, task_queue, workflow_type) (
+              (temporal_workflow_failed_total unless temporal_workflow_failed_total offset 5m)
+              and on (instance)
+              (
+                (up{job="temporal-worker"} offset 5m == 1)
+                or
+                (time() - process_start_time_seconds{job="temporal-worker"}) < 600
+              )
+            )
+          )
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $labels.workflow_type }} Workflows failed on Task Queue {{ $labels.task_queue }}"
+          runs_link: 'http://localhost:8283/namespaces/{{ $labels.namespace }}/workflows?query={{ printf "WorkflowType=\"%s\" AND ExecutionStatus=\"Failed\"" $labels.workflow_type | urlquery }}'
+          next_step: "Open runs_link for the exact runs (newest first), or search Worker logs for workflow_failed with this WorkflowType to get each Run ID."
+
+      # A Workflow Task failed: a bug (an exception that isn't a TemporalFailure) or a
+      # non-determinism error. The run doesn't fail. It stays Running and retries, so
+      # WorkflowTypeFailing never fires for it. failure_reason is NonDeterminismError,
+      # WorkflowError and others. A stuck run keeps retrying, so the counter's second
+      # increment fires this even though increase() misses the first.
+      - alert: WorkflowTaskFailing
+        expr: |
+          sum by (namespace, task_queue, workflow_type, failure_reason) (
+            increase(temporal_workflow_task_execution_failed_total[5m])
+          ) > 0
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $labels.workflow_type }} Workflow Tasks failing ({{ $labels.failure_reason }}) on {{ $labels.task_queue }}"
+          runs_link: 'http://localhost:8283/namespaces/{{ $labels.namespace }}/workflows?query={{ printf "WorkflowType=\"%s\" AND ExecutionStatus=\"Running\"" $labels.workflow_type | urlquery }}'
+          next_step: "Search Worker logs for 'Workflow task processing failure' to get the Run ID and the stack trace."
+
+  - name: temporal-worker-capacity
+    rules:
+      # Meaningful with fixed-size slot suppliers (the default). min by pages when any one
+      # Worker in the group has no free slots.
+      - alert: WorkflowTaskSlotsExhausted
+        expr: min by (namespace, task_queue, worker_type) (temporal_worker_task_slots_available{worker_type=~"WorkflowWorker|ActivityWorker|LocalActivityWorker"}) == 0
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: "No free {{ $labels.worker_type }} slots on {{ $labels.task_queue }}"
+
+      # Reported by the Workers themselves: when every Worker is gone, the series disappears
+      # and this can't fire. Pair it with WorkerDown, or with temporal_cloud_v1_no_poller_tasks_count
+      # in Temporal Cloud. A Worker with no free slots also stops polling and reports 0.
+      - alert: AllPollersDisconnected
+        expr: sum by (namespace, task_queue, poller_type) (temporal_num_pollers{poller_type=~"workflow_task|activity_task"}) == 0
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: "No {{ $labels.poller_type }} pollers on {{ $labels.task_queue }}"
+
+      - alert: WorkflowTaskScheduleToStartHigh
+        expr: |
+          histogram_quantile(0.99,
+            sum by (le, namespace, task_queue) (rate(temporal_workflow_task_schedule_to_start_latency_seconds_bucket[5m]))
+          ) > 5
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: "Workflow Tasks wait more than 5 s (p99) on {{ $labels.task_queue }}"
+
+  # These rules fit the demo's single, fixed scrape target. On Kubernetes, a replaced pod
+  # drops out of service discovery and comes back with a new instance label, so use the
+  # rules in ../../kubernetes/kubernetes-alerts.yml instead.
+  - name: temporal-worker-process
+    rules:
+      # The Worker process stopped answering scrapes: crashed, killed or unreachable.
+      - alert: WorkerDown
+        expr: up{job="temporal-worker"} == 0
+        for: 1m
+        labels:
+          severity: page
+        annotations:
+          summary: "Worker {{ $labels.instance }} is not reachable"
+
+      # The process start time changed: the Worker restarted.
+      - alert: WorkerRestarted
+        expr: changes(process_start_time_seconds{job="temporal-worker"}[15m]) > 0
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Worker {{ $labels.instance }} restarted in the last 15 minutes"
+
+      # Old-generation live data after GC, over its max: heap that GC can't free. A heap
+      # gauge alone runs high on a healthy G1 heap. This is not container memory: see the
+      # Kubernetes rules for the OOM risk.
+      - alert: WorkerHeapAfterGcHigh
+        expr: |
+          max by (instance) (jvm_gc_live_data_size_bytes{job="temporal-worker"})
+            / max by (instance) (jvm_gc_max_data_size_bytes{job="temporal-worker"} > 0) > 0.85
+        for: 10m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Worker {{ $labels.instance }} keeps more than 85% of old-gen heap after GC"

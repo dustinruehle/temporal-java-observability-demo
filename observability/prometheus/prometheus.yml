@@ -1,0 +1,14 @@
+global:
+  scrape_interval: 10s
+  evaluation_interval: 10s
+
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
+scrape_configs:
+  # SDK and JVM metrics from the demo Worker (DemoWorker serves them on port 9471).
+  - job_name: temporal-worker
+    static_configs:
+      - targets: ["host.docker.internal:9471"]
+
+  # Temporal Cloud metrics: see ../cloud/prometheus-cloud-scrape.yml. Not used locally.

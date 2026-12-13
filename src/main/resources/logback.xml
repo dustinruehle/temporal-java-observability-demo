@@ -1,0 +1,17 @@
+<configuration>
+  <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder>
+      <pattern>%d{HH:mm:ss.SSS} %-5level %logger{20} WorkflowId=%X{WorkflowId} RunId=%X{RunId} WorkflowType=%X{WorkflowType} TaskQueue=%X{TaskQueue} | %msg%n</pattern>
+    </encoder>
+  </appender>
+  <!-- Keep the SDK at WARN: it logs each failed Workflow Task (a bug or non-determinism) there. -->
+  <logger name="io.temporal" level="WARN"/>
+  <!-- Quieter demo output: these log a WARN with a stack trace for each failed Activity attempt
+       and each failed run. FailureLogInterceptor writes one line per failed run instead. -->
+  <logger name="io.temporal.internal.activity" level="ERROR"/>
+  <logger name="io.temporal.internal.sync.WorkflowExecutionHandler" level="ERROR"/>
+  <logger name="io.grpc" level="WARN"/>
+  <root level="INFO">
+    <appender-ref ref="STDOUT"/>
+  </root>
+</configuration>

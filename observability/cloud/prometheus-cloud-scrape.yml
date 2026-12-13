@@ -1,0 +1,22 @@
+# Example only: not used by the local demo.
+# Scrape job for the Temporal Cloud OpenMetrics endpoint. Add it to your own Prometheus.
+# Source: https://docs.temporal.io/cloud/metrics/openmetrics/metrics-integrations#prometheus-grafana
+#
+# The API key belongs to a Service Account with the account-level Metrics Read-Only role.
+# Store it in a file and mount the file; don't put the key in this config.
+scrape_configs:
+  - job_name: temporal-cloud
+    scrape_interval: 30s     # Metrics update once per minute; longer than 60s can skip points.
+    scrape_timeout: 30s
+    honor_timestamps: true   # The endpoint returns data about 3 minutes behind; keep its timestamps.
+    scheme: https
+    metrics_path: /v1/metrics
+    # Optional filters and opt-in labels, for example:
+    # params:
+    #   namespaces: ["prod-*"]
+    #   labels: ["temporal_worker_deployment_name", "temporal_worker_build_id"]
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/secrets/temporal-cloud-metrics-api-key
+    static_configs:
+      - targets: ["metrics.temporal.io"]

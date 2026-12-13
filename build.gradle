@@ -1,0 +1,31 @@
+plugins {
+    id 'java'
+}
+
+repositories {
+    mavenCentral()
+}
+
+// Builds with any JDK 21 or later.
+tasks.withType(JavaCompile).configureEach {
+    options.release = 21
+}
+
+dependencies {
+    implementation 'io.temporal:temporal-sdk:1.42.0'
+    implementation 'io.micrometer:micrometer-registry-prometheus:1.14.5'
+    implementation 'ch.qos.logback:logback-classic:1.5.18'
+}
+
+def demoMain(String taskName, String mainClassName, String desc) {
+    tasks.register(taskName, JavaExec) {
+        group = 'demo'
+        description = desc
+        classpath = sourceSets.main.runtimeClasspath
+        mainClass = mainClassName
+        standardInput = System.in
+    }
+}
+
+demoMain('worker', 'com.example.temporal.observability.DemoWorker', 'Run the Worker with a Prometheus endpoint')
+demoMain('starter', 'com.example.temporal.observability.Starter', 'Start demo Workflows, some of which fail')
