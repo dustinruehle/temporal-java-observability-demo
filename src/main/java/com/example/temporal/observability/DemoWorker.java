@@ -14,7 +14,6 @@ import io.temporal.client.WorkflowClient;
 import io.temporal.client.WorkflowClientOptions;
 import io.temporal.common.reporter.MicrometerClientStatsReporter;
 import io.temporal.serviceclient.WorkflowServiceStubs;
-import io.temporal.serviceclient.WorkflowServiceStubsOptions;
 import io.temporal.worker.Worker;
 import io.temporal.worker.WorkerFactory;
 import io.temporal.worker.WorkerFactoryOptions;
@@ -54,10 +53,7 @@ public class DemoWorker {
 
     WorkflowServiceStubs service =
         WorkflowServiceStubs.newServiceStubs(
-            WorkflowServiceStubsOptions.newBuilder()
-                .setTarget(Config.ADDRESS)
-                .setMetricsScope(scope)
-                .build());
+            Config.serviceOptions().setMetricsScope(scope).build());
     WorkflowClient client =
         WorkflowClient.newInstance(
             service, WorkflowClientOptions.newBuilder().setNamespace(Config.NAMESPACE).build());
@@ -83,8 +79,7 @@ public class DemoWorker {
 
     factory.start();
     System.out.printf(
-        "Worker (PID %d) polling Task Queue %s on %s (Namespace %s). Metrics: http://localhost:%d/metrics%n",
-        ProcessHandle.current().pid(), Config.TASK_QUEUE, Config.ADDRESS, Config.NAMESPACE,
-        Config.METRICS_PORT);
+        "Worker (PID %d) connected to %s. Metrics: http://localhost:%d/metrics%n",
+        ProcessHandle.current().pid(), Config.describe(), Config.METRICS_PORT);
   }
 }

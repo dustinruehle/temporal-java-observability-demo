@@ -4,7 +4,6 @@ import io.temporal.client.WorkflowClient;
 import io.temporal.client.WorkflowClientOptions;
 import io.temporal.client.WorkflowOptions;
 import io.temporal.serviceclient.WorkflowServiceStubs;
-import io.temporal.serviceclient.WorkflowServiceStubsOptions;
 import java.util.UUID;
 
 /**
@@ -19,8 +18,7 @@ public class Starter {
     int bugEvery = args.length > 2 ? Integer.parseInt(args[2]) : 0;
 
     WorkflowServiceStubs service =
-        WorkflowServiceStubs.newServiceStubs(
-            WorkflowServiceStubsOptions.newBuilder().setTarget(Config.ADDRESS).build());
+        WorkflowServiceStubs.newServiceStubs(Config.serviceOptions().build());
     WorkflowClient client =
         WorkflowClient.newInstance(
             service, WorkflowClientOptions.newBuilder().setNamespace(Config.NAMESPACE).build());
@@ -57,9 +55,9 @@ public class Starter {
       WorkflowClient.start(ship::run, new OrderRequest(orderId, false, bug));
     }
     System.out.printf(
-        "Started %d ProcessPayment and %d ShipOrder Workflows (batch %s); %d payments will fail,"
-            + " %d shipments will get stuck.%n",
-        count, count, batch, failing, stuck);
+        "Connected to %s.%nStarted %d ProcessPayment and %d ShipOrder Workflows (batch %s); %d"
+            + " payments will fail, %d shipments will get stuck.%n",
+        Config.describe(), count, count, batch, failing, stuck);
     System.exit(0);
   }
 }

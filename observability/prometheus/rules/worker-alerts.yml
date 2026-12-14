@@ -2,9 +2,10 @@
 # Thresholds and "for" durations are starting points. Tune them from your own healthy
 # baseline and your deploy duration: https://docs.temporal.io/best-practices/worker-alerting
 #
-# runs_link points at the local dev server UI (http://localhost:8283). For your own
-# environment, replace the base URL and Namespace with the Web UI you use. In Temporal
-# Cloud, open the Namespace in the Cloud UI once and copy the base of the Workflows URL.
+# runs_link opens the Temporal UI filtered to the runs. A Temporal Cloud Namespace name
+# contains a dot (<namespace>.<account-id>), so the link goes to https://cloud.temporal.io;
+# otherwise it goes to the local dev server UI (http://localhost:8283). For your own
+# environment, replace both base URLs with the Web UI you use.
 groups:
   - name: temporal-workflow-failures
     rules:
@@ -35,7 +36,7 @@ groups:
           severity: ticket
         annotations:
           summary: "{{ $labels.workflow_type }} Workflows failed on Task Queue {{ $labels.task_queue }}"
-          runs_link: 'http://localhost:8283/namespaces/{{ $labels.namespace }}/workflows?query={{ printf "WorkflowType=\"%s\" AND ExecutionStatus=\"Failed\"" $labels.workflow_type | urlquery }}'
+          runs_link: '{{ if match "[.]" $labels.namespace }}https://cloud.temporal.io{{ else }}http://localhost:8283{{ end }}/namespaces/{{ $labels.namespace }}/workflows?query={{ printf "WorkflowType=\"%s\" AND TaskQueue=\"%s\" AND ExecutionStatus=\"Failed\"" $labels.workflow_type $labels.task_queue | urlquery }}'
           next_step: "Open runs_link for the exact runs (newest first), or search Worker logs for workflow_failed with this WorkflowType to get each Run ID."
 
       # A Workflow Task failed: a bug (an exception that isn't a TemporalFailure) or a
@@ -52,7 +53,7 @@ groups:
           severity: page
         annotations:
           summary: "{{ $labels.workflow_type }} Workflow Tasks failing ({{ $labels.failure_reason }}) on {{ $labels.task_queue }}"
-          runs_link: 'http://localhost:8283/namespaces/{{ $labels.namespace }}/workflows?query={{ printf "WorkflowType=\"%s\" AND ExecutionStatus=\"Running\"" $labels.workflow_type | urlquery }}'
+          runs_link: '{{ if match "[.]" $labels.namespace }}https://cloud.temporal.io{{ else }}http://localhost:8283{{ end }}/namespaces/{{ $labels.namespace }}/workflows?query={{ printf "WorkflowType=\"%s\" AND TaskQueue=\"%s\" AND ExecutionStatus=\"Running\"" $labels.workflow_type $labels.task_queue | urlquery }}'
           next_step: "Search Worker logs for 'Workflow task processing failure' to get the Run ID and the stack trace."
 
   - name: temporal-worker-capacity

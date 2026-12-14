@@ -17,6 +17,23 @@ dependencies {
     implementation 'ch.qos.logback:logback-classic:1.5.18'
 }
 
+// Reads KEY=VALUE lines from .env in the repo root, if it exists. A variable already set in
+// your shell wins over the file.
+def dotEnv() {
+    def values = [:]
+    def file = rootProject.file('.env')
+    if (file.exists()) {
+        file.eachLine { line ->
+            def text = line.trim()
+            if (text && !text.startsWith('#') && text.contains('=')) {
+                def (key, value) = text.split('=', 2).collect { it.trim() }
+                values[key] = value.replaceAll(/^["']|["']$/, '')
+            }
+        }
+    }
+    return values
+}
+
 def demoMain(String taskName, String mainClassName, String desc) {
     tasks.register(taskName, JavaExec) {
         group = 'demo'
@@ -24,6 +41,11 @@ def demoMain(String taskName, String mainClassName, String desc) {
         classpath = sourceSets.main.runtimeClasspath
         mainClass = mainClassName
         standardInput = System.in
+        dotEnv().each { key, value ->
+            if (!System.getenv(key)) {
+                environment key, value
+            }
+        }
     }
 }
 
