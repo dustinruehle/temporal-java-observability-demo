@@ -308,7 +308,9 @@ Tested with Temporal CLI 1.10.2 and Java SDK 1.42.0.
 | [`DemoWorker.java`](src/main/java/com/example/temporal/observability/DemoWorker.java) | Worker, interceptor registration and metrics endpoint |
 | [`FailureLogInterceptor.java`](src/main/java/com/example/temporal/observability/FailureLogInterceptor.java) | One log line per failed run, with `run_link` |
 | [`Starter.java`](src/main/java/com/example/temporal/observability/Starter.java) | Starts demo Workflows: `[count] [failEvery] [bugEvery]` |
-| `*Workflow*.java`, `DemoActivities*.java` | The payment and shipping Workflows and their Activities |
+| [`ProcessPaymentWorkflowImpl.java`](src/main/java/com/example/temporal/observability/ProcessPaymentWorkflowImpl.java), [`ShipOrderWorkflowImpl.java`](src/main/java/com/example/temporal/observability/ShipOrderWorkflowImpl.java) | The payment and shipping Workflows (interfaces in [`ProcessPaymentWorkflow.java`](src/main/java/com/example/temporal/observability/ProcessPaymentWorkflow.java) and [`ShipOrderWorkflow.java`](src/main/java/com/example/temporal/observability/ShipOrderWorkflow.java)) |
+| [`DemoActivitiesImpl.java`](src/main/java/com/example/temporal/observability/DemoActivitiesImpl.java) | The Activities: charge a card, create a label (interface in [`DemoActivities.java`](src/main/java/com/example/temporal/observability/DemoActivities.java)) |
+| [`OrderRequest.java`](src/main/java/com/example/temporal/observability/OrderRequest.java) | The Workflow input |
 | [`observability/`](observability/) | Prometheus and Grafana (Docker Compose), alert rules, and Temporal Cloud and Kubernetes examples that the demo doesn't load |
 | [`docs/`](docs/) | Diagrams |
 | [`.env.example`](.env.example) | Settings: `DEMO_TARGET` and the Temporal Cloud connection |
