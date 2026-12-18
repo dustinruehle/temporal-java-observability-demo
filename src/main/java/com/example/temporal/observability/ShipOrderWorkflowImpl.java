@@ -13,7 +13,7 @@ public class ShipOrderWorkflowImpl implements ShipOrderWorkflow {
   @Override
   public String run(OrderRequest request) {
     if (request.simulateBug) {
-      // Not a TemporalFailure, so it fails the Workflow Task, not the run. The SDK retries the
+      // Not a TemporalFailure, so it fails the Workflow Task, not the run. Temporal retries the
       // task, and the run stays Running until you fix the code and deploy, or terminate it.
       throw new IllegalStateException("bug: no shipping address for order " + request.orderId);
     }
