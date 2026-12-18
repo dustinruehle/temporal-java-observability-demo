@@ -37,7 +37,7 @@ groups:
         annotations:
           summary: "{{ $labels.workflow_type }} Workflows failed on Task Queue {{ $labels.task_queue }}"
           runs_link: '{{ if match "[.]" $labels.namespace }}https://cloud.temporal.io{{ else }}http://localhost:8283{{ end }}/namespaces/{{ $labels.namespace }}/workflows?query={{ printf "WorkflowType=\"%s\" AND TaskQueue=\"%s\" AND ExecutionStatus=\"Failed\"" $labels.workflow_type $labels.task_queue | urlquery }}'
-          next_step: "Open runs_link for the exact runs (newest first), or search Worker logs for workflow_failed with this WorkflowType to get each Run ID."
+          next_step: "Open runs_link for the exact runs (newest first), or search Worker logs for workflow_failed with this WorkflowType; each line has the Run ID and a run_link to that run."
 
       # A Workflow Task failed: a bug (an exception that isn't a TemporalFailure) or a
       # non-determinism error. The run doesn't fail. It stays Running and retries, so

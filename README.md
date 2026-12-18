@@ -14,7 +14,7 @@ The Starter, one Java Worker, and Prometheus and Grafana in Docker run on your m
 | Question | Signal | Where you see it |
 | --- | --- | --- |
 | Did a Workflow Type start failing? | `temporal_workflow_failed_total` by `workflow_type` (SDK metric) | Prometheus alert `WorkflowTypeFailing`, Grafana |
-| Which runs failed? | Visibility query `WorkflowType="..." AND ExecutionStatus="Failed"`, and one log line per failed run with `WorkflowId` and `RunId` | The alert's `runs_link`, the Temporal CLI, Worker logs |
+| Which runs failed? | Visibility query `WorkflowType="..." AND ExecutionStatus="Failed"`, and one log line per failed run with `WorkflowId`, `RunId` and a `run_link` to that run | The alert's `runs_link`, the Temporal CLI, Worker logs |
 | Are Workers keeping up? | Free Task slots, pollers, Workflow Task schedule-to-start latency | Prometheus alerts, Grafana |
 | Is a bug blocking runs? | `temporal_workflow_task_execution_failed_total` by `failure_reason` | Prometheus alert `WorkflowTaskFailing`, the Task Failures view |
 | Did a Worker crash or restart? | Prometheus `up`, `process_start_time_seconds`, heap after GC | Alerts `WorkerDown`, `WorkerRestarted`, `WorkerHeapAfterGcHigh` |
@@ -100,10 +100,10 @@ temporal workflow list --address localhost:7283 \
   --query 'WorkflowType="ProcessPaymentWorkflow" AND TaskQueue="java-observability-demo" AND ExecutionStatus="Failed"'
 ```
 
-The Worker writes one log line per failed run. The SDK puts `WorkflowId`, `RunId`, `WorkflowType` and `TaskQueue` in the logging context, and [`FailureLogInterceptor`](src/main/java/com/example/temporal/observability/FailureLogInterceptor.java) logs the failure:
+The Worker writes one log line per failed run. The SDK puts `WorkflowId`, `RunId`, `WorkflowType` and `TaskQueue` in the logging context, and [`FailureLogInterceptor`](src/main/java/com/example/temporal/observability/FailureLogInterceptor.java) logs the failure. The line ends with `run_link`, which opens that run in the Web UI: on Temporal Cloud when the Namespace name contains a dot, as `runs_link` does, otherwise on the local UI (`LOCAL_TEMPORAL_UI`, default http://localhost:8283).
 
 ```text
-19:05:58.435 ERROR workflow.failures WorkflowId=payment-order-1a2b3c4d-3 RunId=01a2... WorkflowType=ProcessPaymentWorkflow TaskQueue=java-observability-demo | workflow_failed failure=ActivityFailure cause=CardDeclined: card declined for order order-1a2b3c4d-3
+19:05:58.435 ERROR workflow.failures WorkflowId=payment-order-1a2b3c4d-3 RunId=01a2... WorkflowType=ProcessPaymentWorkflow TaskQueue=java-observability-demo | workflow_failed failure=ActivityFailure cause=CardDeclined: card declined for order order-1a2b3c4d-3 run_link=http://localhost:8283/namespaces/default/workflows/payment-order-1a2b3c4d-3/01a2.../history
 ```
 
 In production, ship these lines to your log platform and search for `workflow_failed` with the `WorkflowType` from the alert.

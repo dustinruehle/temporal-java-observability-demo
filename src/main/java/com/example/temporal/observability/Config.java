@@ -17,6 +17,8 @@ public final class Config {
       CLOUD ? required("TEMPORAL_NAMESPACE") : env("LOCAL_TEMPORAL_NAMESPACE", "default");
   public static final String TASK_QUEUE = env("TASK_QUEUE", "java-observability-demo");
   public static final int METRICS_PORT = Integer.parseInt(env("METRICS_PORT", "9471"));
+  /** Local dev server Web UI, for the run links in failure log lines. */
+  public static final String LOCAL_UI = env("LOCAL_TEMPORAL_UI", "http://localhost:8283");
 
   private Config() {}
 
